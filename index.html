@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>低碳通勤遊戲</title>
+<style>
+:root{
+  --primary:#2e7d32; --secondary:#81c784; --bg:#f4f6f5; --card:#fff; --text:#333;
+  --muted:#666; --line:#e0e0e0;
+}
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",Roboto,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:20px}
+.container{max-width:1100px;margin:0 auto}
+header{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;padding:18px 20px;border-radius:12px;box-shadow:0 4px 6px rgba(0,0,0,.1);margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.5rem}
+header small{display:block;opacity:.9;margin-top:2px}
+.player-stats{background:rgba(255,255,255,.2);padding:8px 15px;border-radius:20px;font-weight:bold;min-width:230px}
+.xpbar{height:8px;background:rgba(255,255,255,.35);border-radius:4px;margin-top:6px;overflow:hidden}
+.xpbar>div{height:100%;background:#fff;width:0;transition:width .5s}
+.card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 2px 4px rgba(0,0,0,.05);margin-bottom:20px}
+.card h2,.card h3{margin-top:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.grid3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:20px}
+@media(max-width:900px){.grid,.grid3{grid-template-columns:1fr}}
+.badge{display:inline-block;background:#e8f5e9;color:var(--primary);padding:5px 12px;border-radius:6px;font-weight:bold;margin:0 8px 6px 0;font-size:.88rem}
+.badge.warn{background:#fff3e0;color:#e65100}
+.badge.rain{background:#e3f2fd;color:#0d47a1}
+.route-line{font-size:1.25rem;font-weight:bold;margin:6px 0 10px}
+.route-line .pin{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;color:#fff;font-size:.9rem;margin-right:6px}
+.pin.a{background:#1976d2}.pin.b{background:#d32f2f}
+#mapWrap{position:relative}
+#map{width:100%;height:320px;border-radius:8px;border:2px solid var(--line)}
+#mapNote{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:20px;background:#eef3ee;border-radius:8px;color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.btn{background:var(--primary);color:#fff;border:none;padding:11px 16px;font-size:.95rem;border-radius:8px;cursor:pointer;font-weight:bold;transition:background .2s}
+.btn:hover{background:#1b5e20}
+.btn.blue{background:#1976d2}.btn.blue:hover{background:#0d47a1}
+.btn.ghost{background:#fff;color:var(--primary);border:2px solid var(--primary)}
+.btn.ghost:hover{background:#f1f8f1}
+.btn.full{width:100%}
+.btn:disabled{background:#bbb;cursor:not-allowed}
+.setting{margin-top:12px;font-size:.9rem}
+.setting input[type=range]{width:100%}
+.transport-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:12px}
+.tcard{border:2px solid var(--line);border-radius:8px;padding:10px;cursor:pointer;transition:all .2s;position:relative}
+.tcard:hover{border-color:var(--secondary)}
+.tcard.selected{border-color:var(--primary);background:#f1f8f1}
+.tcard.disabled{opacity:.5;background:#f5f5f5}
+.tcard h4{margin:0 0 6px;font-size:.95rem}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.stat{display:flex;justify-content:space-between;font-size:.78rem;color:var(--muted);margin-bottom:2px}
+.stat strong{color:var(--text)}
+.stat .over{color:#c62828}
+.tag-new{position:absolute;top:6px;right:8px;background:#fff8e1;color:#f57f17;border-radius:10px;font-size:.68rem;padding:1px 7px;font-weight:bold}
+.reason{font-size:.72rem;color:#c62828;margin-top:4px}
+.diff{font-size:.7rem;color:#37474f;margin-top:4px;border-top:1px dashed var(--line);padding-top:4px}
+.api-status{font-size:.78rem;color:var(--muted);text-align:right;margin-top:8px}
+.result{margin-top:12px;padding:12px;border-radius:8px;display:none}
+.result.ok{background:#d4edda;color:#155724;border:1px solid #c3e6cb}
+.result.fail{background:#f8d7da;color:#721c24;border:1px solid #f5c6cb}
+.result .title{font-weight:bold;font-size:1.05rem}
+.result ul{margin:8px 0 0;padding-left:0;list-style:none;font-size:.88rem}
+.result li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dotted rgba(0,0,0,.15)}
+.result li span:first-child small{opacity:.75;margin-left:6px}
+.ai{background:#e3f2fd;border-left:5px solid #2196f3;padding:12px;border-radius:0 8px 8px 0;margin-top:14px}
+.ai h3{margin:0 0 6px;color:#0d47a1;font-size:.95rem}
+.ai p{margin:0;white-space:pre-wrap;line-height:1.55;font-size:.92rem}
+.ai .meta{font-size:.72rem;color:#607d8b;margin-top:6px}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid #90caf9;border-top-color:#1976d2;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fog{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tile{border-radius:8px;padding:12px 4px;text-align:center;font-size:.82rem;font-weight:bold}
+.tile.on{background:#c8e6c9;color:#1b5e20}
+.tile.off{background:#cfd8dc;color:#78909c;filter:blur(.6px)}
+.progress-note{font-size:.82rem;color:var(--muted);margin-top:8px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.medal{border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.8rem;width:calc(50% - 4px);opacity:.45}
+.medal.on{opacity:1;border-color:#ffc107;background:#fffde7}
+.medal b{display:block}
+.history{font-size:.82rem;margin:0;padding-left:0;list-style:none}
+.history li{padding:5px 0;border-bottom:1px dotted var(--line);display:flex;justify-content:space-between;gap:6px}
+.stats-line{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;margin-bottom:10px}
+.stats-line b{color:var(--primary);font-size:1.1rem}
+.sdg{display:flex;gap:16px;flex-wrap:wrap}
+.sdg div{flex:1;min-width:260px;padding:12px;border-radius:8px;background:#f1f8f1;font-size:.88rem}
+.sdg b{color:var(--primary)}
+.fine{font-size:.76rem;color:var(--muted);line-height:1.5}
+details summary{cursor:pointer;font-weight:bold}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#263238;color:#fff;padding:12px 20px;border-radius:24px;transition:transform .4s;z-index:50;max-width:90vw;text-align:center}
+#toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div>
+    <h1>🌱 低碳通勤遊戲</h1>
+    <small>在時間、成本與碳排之間做選擇｜第 17 組</small>
+  </div>
+  <div class="player-stats">
+    <div id="playerStats">等級 1｜XP: 0 / 100</div>
+    <div class="xpbar"><div id="xpFill"></div></div>
+  </div>
+</header>
+
+<!-- 今日任務 -->
+<div class="card">
+  <h2 id="taskTitle">今日通勤任務</h2>
+  <div class="route-line"><span class="pin a">A</span><span id="originName">—</span>　➜　<span class="pin b">B</span><span id="destName">—</span></div>
+  <div id="taskBadges"></div>
+  <p class="fine" id="taskDesc" style="margin:4px 0 0">正在抽取任務…</p>
+  <details style="margin-top:10px">
+    <summary>遊戲怎麼玩？</summary>
+    <ol class="fine">
+      <li><b>接取任務</b>：系統隨機抽出起點與終點，並加入下雨或趕時間的情境。</li>
+      <li><b>比較路線</b>：查看每種方式的時間、費用與估算碳排，也可以請 AI 顧問說明差異，再自己決定。</li>
+      <li><b>結算任務</b>：準時且未超支就成功，依時間、費用、碳排計分；失敗可以重新選路線。</li>
+    </ol>
+    <p class="fine">沒有標準答案，只有最符合今天情境的取捨。</p>
+  </details>
+</div>
+
+<div class="grid">
+  <!-- 左：地圖 -->
+  <div class="card">
+    <h3>📍 路線地圖</h3>
+    <div id="mapWrap">
+      <div id="map"></div>
+      <div id="mapNote">尚未載入 Google 地圖（未設定金鑰或連線失敗），目前以離線估算數據進行遊戲。</div>
+    </div>
+    <div class="row">
+      <button class="btn blue" onclick="newTask()">🎲 抽新任務</button>
+      <label class="fine">城市：
+        <select id="cityPick" onchange="newTask()">
+          <option value="random">隨機</option>
+          <option value="taipei">台北</option>
+          <option value="tainan">台南</option>
+        </select>
+      </label>
+    </div>
+    <div class="setting">
+      <label>可接受的步行距離：<b id="walkLabel">1.5</b> 公里
+        <input type="range" id="maxWalk" min="0.3" max="3" step="0.1" value="1.5" oninput="onWalkChange()">
+      </label>
+    </div>
+    <h3 style="margin-top:16px">⚖️ 平衡雷達圖</h3>
+    <div id="radar"></div>
+    <p class="fine">越靠外側代表越省時間、省錢、省碳；面積越大代表三者越平衡。</p>
+  </div>
+
+  <!-- 右：方案與結算 -->
+  <div class="card">
+    <h3>⚡ 選擇交通方式</h3>
+    <div class="transport-grid" id="transportGrid"></div>
+    <div class="row">
+      <button class="btn ghost" id="adviseBtn" onclick="askAdvice()">🤖 請 AI 顧問比較方案</button>
+    </div>
+    <button class="btn full" id="submitBtn" onclick="onSubmit()" style="margin-top:12px">確認出發！</button>
+    <div class="api-status" id="apiStatus">後端狀態：檢查中…</div>
+
+    <div id="resultBox" class="result"></div>
+
+    <div class="ai">
+      <h3>🤖 AI 路線顧問（本地 Gemma 3 27B）</h3>
+      <p id="aiText">先比較各方案，也可以按上方按鈕請 AI 說明差異；選擇後會再給你回饋。</p>
+      <div class="meta" id="aiMeta"></div>
+    </div>
+  </div>
+</div>
+
+<div class="grid3">
+  <div class="card">
+    <h3>🌫️ 城市迷霧解鎖</h3>
+    <div id="fogCity" class="fine" style="margin-bottom:6px"></div>
+    <div class="fog" id="fog"></div>
+    <div class="progress-note" id="fogNote"></div>
+  </div>
+  <div class="card">
+    <h3>🏅 減碳成就</h3>
+    <div class="stats-line" id="statsLine"></div>
+    <div class="badges" id="badges"></div>
+  </div>
+  <div class="card">
+    <h3>📜 最近任務</h3>
+    <ul class="history" id="history"></ul>
+    <button class="btn ghost" style="margin-top:10px;font-size:.8rem;padding:6px 10px" onclick="resetSave()">重置進度</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>🌍 永續連結</h3>
+  <div class="sdg">
+    <div><b>SDG 11：永續城鄉</b><br>呼應目標 11.2 的永續運輸方向。遊戲讓玩家練習比較大眾運輸、步行與單車等通勤方案。</div>
+    <div><b>SDG 13：氣候行動</b><br>呼應目標 13.3 的氣候教育方向。用估算碳排與任務回饋，幫助玩家理解日常移動和氣候的關係。</div>
+  </div>
+  <p class="fine" style="margin-top:12px">
+    碳排估算＝各段距離 × 對應運具排放係數後加總。目前使用示意係數（<span id="efVersion"></span>），正式版須改用官方資料並標示來源與版本；AI 只說明程式算出的數字，不自行編造票價或班次。
+    遊戲成效與實際減碳效果尚待後續驗證。資料來源：聯合國 SDG 11（11.2）、SDG 13（13.3）。
+  </p>
+</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ═══════════════ 設定 ═══════════════ */
+// 把你自己的 Google Maps 金鑰貼在這裡（記得在 Google Cloud 限制 HTTP referrer 與 API）
+const GOOGLE_MAPS_API_KEY = "AIzaSyCfRdjpa11wV9Ie96KI8RrkAs4UGJtb9bs";
+const API_BASE = "";
+const STORAGE_KEY = "lowcarbon_commute_v2";
+
+/* 示意排放係數 (g CO₂e / 人公里)。正式版請換成官方係數並標示來源與版本。 */
+const EF_VERSION = "demo-2026.1";
+const EF = { transit: 55, scooter: 95, taxi: 190 };
+const BASELINE_G_PER_KM = 100;       // 任務基準碳排
+document.getElementById('efVersion').textContent = EF_VERSION;
+
+const MODES = {
+  walk:    { name: '全程步行',        icon: '🚶', color: '#2e7d32', g: 'WALKING' },
+  bike:    { name: '自行車 (YouBike)', icon: '🚲', color: '#00897b', g: 'BICYCLING' },
+  transit: { name: '大眾運輸',        icon: '🚇', color: '#1976d2', g: 'TRANSIT' },
+  combo:   { name: '單車＋大眾運輸',   icon: '🚲🚇', color: '#7b1fa2', g: 'TRANSIT' },
+  scooter: { name: '機車',            icon: '🛵', color: '#f57c00', g: 'DRIVING' },
+  taxi:    { name: '計程車',          icon: '🚕', color: '#c62828', g: 'DRIVING' },
+};
+
+const CITIES = {
+  taipei: { name: '台北', districts: ['中正區','大安區','萬華區','信義區','松山區','士林區','文山區','南港區'],
+    places: [
+      { n:'台北車站', d:'中正區', lat:25.0478, lng:121.5170 },
+      { n:'國立臺灣大學', d:'大安區', lat:25.0173, lng:121.5398 },
+      { n:'國立臺灣師範大學', d:'大安區', lat:25.0263, lng:121.5277 },
+      { n:'國立臺北科技大學', d:'大安區', lat:25.0430, lng:121.5368 },
+      { n:'台北 101／世貿', d:'信義區', lat:25.0339, lng:121.5645 },
+      { n:'松山機場', d:'松山區', lat:25.0697, lng:121.5522 },
+      { n:'士林夜市', d:'士林區', lat:25.0879, lng:121.5243 },
+      { n:'國立政治大學', d:'文山區', lat:24.9880, lng:121.5760 },
+      { n:'臺北市立動物園', d:'文山區', lat:24.9983, lng:121.5810 },
+      { n:'西門町', d:'萬華區', lat:25.0420, lng:121.5081 },
+      { n:'龍山寺', d:'萬華區', lat:25.0372, lng:121.4999 },
+      { n:'南港展覽館', d:'南港區', lat:25.0553, lng:121.6176 },
+    ]},
+  tainan: { name: '台南', districts: ['中西區','東區','北區','安平區','仁德區','歸仁區'],
+    places: [
+      { n:'臺南火車站', d:'東區', lat:22.9971, lng:120.2127 },
+      { n:'國立成功大學', d:'東區', lat:22.9970, lng:120.2200 },
+      { n:'南紡購物中心', d:'東區', lat:22.9876, lng:120.2293 },
+      { n:'赤崁樓', d:'中西區', lat:22.9972, lng:120.2026 },
+      { n:'國立臺南大學', d:'中西區', lat:22.9838, lng:120.2038 },
+      { n:'台南公園', d:'北區', lat:22.9998, lng:120.2105 },
+      { n:'安平古堡', d:'安平區', lat:23.0017, lng:120.1604 },
+      { n:'奇美博物館', d:'仁德區', lat:22.9340, lng:120.2260 },
+      { n:'高鐵台南站', d:'歸仁區', lat:22.9250, lng:120.2860 },
+    ]},
+};
+
+const SCENARIOS = {
+  normal: { label: '一般通勤日', cls: '' },
+  rain:   { label: '🌧️ 下雨天：步行與單車變慢', cls: 'rain' },
+  hurry:  { label: '⏰ 趕時間：時限縮短', cls: 'warn' },
+};
+
+const BADGES = [
+  { id:'first',  icon:'🎯', name:'準時達人',   desc:'第一次完成任務',        test:(s)=>s.totalSuccess>=1 },
+  { id:'green',  icon:'🌿', name:'零碳通勤',   desc:'用 0 碳排方式完成任務', test:(s,c)=>c&&c.carbon===0 },
+  { id:'explore',icon:'🧭', name:'路線探索家', desc:'嘗試 4 種不同運具',     test:(s)=>s.usedModes.length>=4 },
+  { id:'saver',  icon:'💰', name:'省錢高手',   desc:'費用不到預算 30%',      test:(s,c,t)=>c&&c.cost<=t.budget*0.3 },
+  { id:'streak', icon:'🔥', name:'連續成功',   desc:'連續成功 3 次',         test:(s)=>s.streak>=3 },
+  { id:'rain',   icon:'☔', name:'雨中行者',   desc:'雨天用步行或單車成功',  test:(s,c,t)=>t&&t.scenario==='rain'&&c&&(c.key==='walk'||c.key==='bike') },
+  { id:'saved',  icon:'🌏', name:'減碳 2 公斤', desc:'累積減碳 2000 g',      test:(s)=>s.carbonSaved>=2000 },
+  { id:'fog',    icon:'🗺️', name:'迷霧開拓者', desc:'解鎖第一個地圖區域',    test:(s)=>Object.values(s.progress).some(n=>Math.floor(n/3)>=1) },
+];
+
+/* ═══════════════ 存檔 ═══════════════ */
+function defaultSave(){
+  return { xp:0, totalSuccess:0, streak:0, carbonSaved:0, usedModes:[], badges:[], history:[], progress:{taipei:0,tainan:0} };
+}
+function loadSave(){
+  try { return Object.assign(defaultSave(), JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')); }
+  catch(e){ return defaultSave(); }
+}
+function persist(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(save)); }catch(e){} }
+let save = loadSave();
+
+/* ═══════════════ 計分 (與 app.py 的 calculate_score 規則一致) ═══════════════ */
+function calculateScore(time, cost, carbon, limit, budget, baseline, isNewMode){
+  const out = [];
+  if (!(time <= limit && cost <= budget)) {
+    const r = [];
+    if (time > limit) r.push(`超過時限 ${Math.round(time-limit)} 分鐘`);
+    if (cost > budget) r.push(`超出預算 ${Math.round(cost-budget)} 元`);
+    return { passed:false, total:0, breakdown:[], failReason:r.join('、') };
+  }
+  out.push({ label:'準時且未超支', points:10, detail:`${Math.round(time)}/${limit} 分、${Math.round(cost)}/${budget} 元` });
+  if (baseline > 0 && carbon < baseline) {
+    const red = 1 - carbon/baseline;
+    out.push({ label:'減碳分', points:5+Math.round(5*red), detail:`碳排 ${Math.round(carbon)} g，比基準少 ${Math.round(red*100)}%` });
+  }
+  const eff = Math.round(5*Math.min(1, ((limit-time)/limit)/0.5));
+  if (eff>0) out.push({ label:'效率分', points:eff, detail:`比時限提早 ${Math.round(limit-time)} 分鐘` });
+  const sav = Math.round(5*Math.min(1, ((budget-cost)/budget)/0.5));
+  if (sav>0) out.push({ label:'省錢分', points:sav, detail:`比預算省 ${Math.round(budget-cost)} 元` });
+  if (time<=0.85*limit && cost<=0.85*budget && carbon<=0.7*baseline)
+    out.push({ label:'平衡加成', points:3, detail:'時間、費用、碳排都落在最佳平衡區' });
+  if (isNewMode) out.push({ label:'探索分', points:5, detail:'第一次嘗試這種運具組合' });
+  return { passed:true, total:out.reduce((a,b)=>a+b.points,0), breakdown:out, failReason:'' };
+}
+
+/* ═══════════════ 狀態 ═══════════════ */
+let map, dirService, dirRenderer, markers = [], fallbackLine = null;
+let mapsReady = false;
+let task = null;            // 目前任務
+let options = {};           // key -> option
+let selectedKey = null;
+let routeCache = {};        // google travelMode -> DirectionsResult
+let backend = { online:false, ollama:false };
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const maxWalk = () => parseFloat($('maxWalk').value);
+
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+/* ═══════════════ Google Maps ═══════════════ */
+function loadMaps(){
+  if (!GOOGLE_MAPS_API_KEY || GOOGLE_MAPS_API_KEY.startsWith('YOUR_')) { $('mapNote').style.display='flex'; startGame(); return; }
+  window.gm_authFailure = () => { mapsReady = false; $('mapNote').style.display='flex'; };
+  window.onMapsLoaded = () => {
+    map = new google.maps.Map($('map'), { center:{lat:25.0478,lng:121.5170}, zoom:12, streetViewControl:false, mapTypeControl:false });
+    dirService = new google.maps.DirectionsService();
+    dirRenderer = new google.maps.DirectionsRenderer({ map, suppressMarkers:true });
+    mapsReady = true; startGame();
+  };
+  const s = document.createElement('script');
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_API_KEY)}&callback=onMapsLoaded&language=zh-TW&region=TW`;
+  s.async = true;
+  s.onerror = () => { $('mapNote').style.display='flex'; startGame(); };
+  document.head.appendChild(s);
+}
+
+function getRoute(o, d, gmode){
+  return new Promise(resolve => {
+    try {
+      dirService.route({ origin:o, destination:d, travelMode:google.maps.TravelMode[gmode] }, (res, status) => {
+        resolve(status === 'OK' ? res : null);
+      });
+    } catch(e){ resolve(null); }
+  });
+}
+
+function haversineKm(a, b){
+  const R = 6371, rad = Math.PI/180;
+  const dLat = (b.lat-a.lat)*rad, dLng = (b.lng-a.lng)*rad;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+
+function placeMarkers(){
+  if (!mapsReady) return;
+  markers.forEach(m=>m.setMap(null)); markers = [];
+  const mk = (p, label, color) => new google.maps.Marker({
+    map, position:{lat:p.lat,lng:p.lng}, title:p.n,
+    label:{ text:label, color:'#fff', fontWeight:'bold' },
+    icon:{ path:google.maps.SymbolPath.CIRCLE, scale:14, fillColor:color, fillOpacity:1, strokeColor:'#fff', strokeWeight:2 }
+  });
+  markers.push(mk(task.o,'A','#1976d2'), mk(task.d,'B','#d32f2f'));
+  const b = new google.maps.LatLngBounds();
+  b.extend({lat:task.o.lat,lng:task.o.lng}); b.extend({lat:task.d.lat,lng:task.d.lng});
+  map.fitBounds(b, 50);
+}
+
+async function drawRoute(key){
+  if (!mapsReady || !task) return;
+  const gmode = MODES[key].g;
+  if (fallbackLine){ fallbackLine.setMap(null); fallbackLine = null; }
+  if (!(gmode in routeCache)) routeCache[gmode] = await getRoute(task.o, task.d, gmode);
+  if (selectedKey !== key) return;        // 使用者已改選
+  const res = routeCache[gmode];
+  if (res) { dirRenderer.setMap(map); dirRenderer.setDirections(res); }
+  else {
+    dirRenderer.setMap(null);             // 查無路線：畫示意直線
+    fallbackLine = new google.maps.Polyline({ map, path:[task.o, task.d], strokeColor:MODES[key].color, strokeOpacity:.8, strokeWeight:4,
+      icons:[{ icon:{path:'M 0,-1 0,1', strokeOpacity:1, scale:3}, offset:'0', repeat:'14px' }] });
+  }
+}
+
+/* ═══════════════ 任務產生 ═══════════════ */
+function pickPair(cityKey){
+  const keys = cityKey === 'random' ? Object.keys(CITIES) : [cityKey];
+  const ck = keys[Math.floor(Math.random()*keys.length)];
+  const places = CITIES[ck].places;
+  for (let i=0; i<200; i++){
+    const a = places[Math.floor(Math.random()*places.length)];
+    const b = places[Math.floor(Math.random()*places.length)];
+    if (a === b) continue;
+    const d = haversineKm(a, b);
+    if (d >= 2.5 && d <= 18) return { city:ck, o:a, d:b };
+  }
+  return { city:ck, o:places[0], d:places[places.length-1] };
+}
+
+function rollScenario(){
+  const r = Math.random();
+  return r < 0.5 ? 'normal' : (r < 0.75 ? 'rain' : 'hurry');
+}
+
+async function fetchMetrics(t){
+  const straight = haversineKm(t.o, t.d);
+  const m = { km: straight*1.3, driveMin: straight*1.3/25*60, transitMin: straight*1.3*3+12,
+              transitWalkKm: Math.min(1.2, straight*0.15), source:'estimate', note:'' };
+  routeCache = {};
+  if (!mapsReady) return m;
+  const [drv, trn] = await Promise.all([ getRoute(t.o,t.d,'DRIVING'), getRoute(t.o,t.d,'TRANSIT') ]);
+  routeCache.DRIVING = drv; routeCache.TRANSIT = trn;
+  if (drv){
+    const leg = drv.routes[0].legs[0];
+    m.km = leg.distance.value/1000; m.driveMin = leg.duration.value/60; m.source = 'google';
+  }
+  if (trn){
+    const leg = trn.routes[0].legs[0];
+    m.transitMin = leg.duration.value/60;
+    m.transitWalkKm = leg.steps.filter(s=>s.travel_mode==='WALKING').reduce((a,s)=>a+s.distance.value,0)/1000;
+    if (!drv) m.km = leg.distance.value/1000;
+  } else {
+    m.transitMin = m.km*3.2+12;
+    m.note = '此路線查無大眾運輸資料，大眾運輸時間為估算值。';
+  }
+  return m;
+}
+
+function buildOptions(t, m){
+  const k = m.km, rain = t.scenario === 'rain', rf = rain ? 1.25 : 1;
+  const transitCost = Math.min(65, Math.round(20 + 3*k));
+  const bikeKm = Math.min(2, k*0.3), rest = (k-bikeKm)/k;
+  const o = {};
+  o.walk = { time: Math.round(k*12*rf), cost: 0, carbon: 0, walkKm: k };
+  const bikeMin = k*4*rf + 3;
+  o.bike = { time: Math.round(bikeMin), cost: Math.ceil(bikeMin/30)*10, carbon: 0, walkKm: 0 };
+  o.transit = { time: Math.round(m.transitMin), cost: transitCost, carbon: Math.round(k*EF.transit), walkKm: m.transitWalkKm };
+  o.combo = { time: Math.round(bikeKm*4*rf + 2 + m.transitMin*rest + 3), cost: 10 + Math.round(transitCost*rest),
+              carbon: Math.round((k-bikeKm)*EF.transit), walkKm: m.transitWalkKm*rest };
+  o.scooter = { time: Math.round(m.driveMin*0.9+3), cost: Math.round(k*2.5+20), carbon: Math.round(k*EF.scooter), walkKm: 0 };
+  o.taxi = { time: Math.round(m.driveMin+4), cost: Math.round((85+Math.max(0,k-1.25)*20)/5)*5, carbon: Math.round(k*EF.taxi), walkKm: 0 };
+
+  // 任務限制：以「低碳方案中最快者」為基準，確保任務可完成
+  const base = Math.min(o.transit.time, o.combo.time, o.bike.time);
+  let limit = Math.ceil(base*1.15/5)*5;
+  if (t.scenario === 'hurry') limit = Math.max(15, Math.ceil(base*1.02/5)*5);
+  const budget = Math.max(50, Math.round(transitCost*1.8/10)*10);
+  t.limit = limit; t.budget = budget; t.km = k;
+  t.baselineCarbon = Math.round(k*BASELINE_G_PER_KM);
+
+  Object.keys(o).forEach(key => { o[key].key = key; o[key].name = MODES[key].name; });
+  return o;
+}
+
+function refreshAvailability(){
+  const mw = maxWalk();
+  Object.values(options).forEach(o => {
+    o.available = true; o.reason = '';
+    if (o.walkKm > mw + 1e-9){
+      o.available = false;
+      o.reason = o.key==='walk' ? `全程需步行約 ${o.walkKm.toFixed(1)} km，超過可接受距離` : `需步行約 ${o.walkKm.toFixed(1)} km，超過可接受距離`;
+    }
+  });
+  if (selectedKey && !options[selectedKey].available) selectedKey = null;
+}
+
+async function newTask(){
+  $('submitBtn').disabled = true;
+  $('taskDesc').textContent = '正在抽取任務並向 Google 取得路線資料…';
+  $('resultBox').style.display = 'none';
+  $('aiText').textContent = '先比較各方案，也可以按上方按鈕請 AI 說明差異；選擇後會再給你回饋。';
+  $('aiMeta').textContent = '';
+  selectedKey = null;
+
+  const p = pickPair($('cityPick').value);
+  task = { city:p.city, o:p.o, d:p.d, origin:p.o.n, destination:p.d.n, scenario:rollScenario(), attempts:0, done:false };
+  save.taskCount = (save.taskCount||0) + 1;
+  const m = await fetchMetrics(task);
+  options = buildOptions(task, m);
+  task.maxWalkKm = maxWalk();
+  task.source = m.source; task.note = m.note;
+  refreshAvailability();
+  placeMarkers();
+  renderAll();
+  $('submitBtn').disabled = false; $('submitBtn').textContent = '確認出發！';
+}
+
+/* ═══════════════ 畫面 ═══════════════ */
+function renderTask(){
+  $('originName').textContent = task.origin;
+  $('destName').textContent = task.destination;
+  const sc = SCENARIOS[task.scenario];
+  $('taskTitle').textContent = `今日通勤任務 #${save.taskCount||1}（${CITIES[task.city].name}）`;
+  $('taskBadges').innerHTML =
+    `<span class="badge">⏱️ 限時：${task.limit} 分鐘內</span>` +
+    `<span class="badge">💰 預算：${task.budget} 元</span>` +
+    `<span class="badge">🌿 基準碳排：${task.baselineCarbon} g</span>` +
+    `<span class="badge">📏 距離約 ${task.km.toFixed(1)} km</span>` +
+    `<span class="badge ${sc.cls}">${sc.label}</span>`;
+  $('taskDesc').textContent =
+    (task.source==='google' ? '距離與時間來自 Google Maps。' : '') + (task.note ? ' ' + task.note : '') +
+    ' 準時且不超支才算成功，成功後依時間、費用、碳排計分。';
+}
+
+function renderCards(){
+  const grid = $('transportGrid'); grid.innerHTML = '';
+  const avail = Object.values(options).filter(o=>o.available);
+  const fastest = avail.reduce((a,b)=> (!a||b.time<a.time)?b:a, null);
+  Object.values(options).forEach(o => {
+    const el = document.createElement('div');
+    el.className = 'tcard' + (selectedKey===o.key?' selected':'') + (o.available?'':' disabled');
+    el.onclick = () => selectTransport(o.key);
+    const tOver = o.time > task.limit, cOver = o.cost > task.budget;
+    let diff = '';
+    if (o.available && fastest && fastest.key !== o.key){
+      const dt = o.time-fastest.time, dc = fastest.cost-o.cost, dg = fastest.carbon-o.carbon;
+      diff = `<div class="diff">比最快方案：${dt>=0?'多花':'少花'} ${Math.abs(dt)} 分、${dc>=0?'省':'多'} ${Math.abs(dc)} 元、${dg>=0?'少排':'多排'} ${Math.abs(dg)} g</div>`;
+    }
+    el.innerHTML = `
+      ${save.usedModes.includes(o.key)?'':'<span class="tag-new">NEW +5</span>'}
+      <h4><span class="dot" style="background:${MODES[o.key].color}"></span>${MODES[o.key].icon} ${o.name}</h4>
+      <div class="stat"><span>時間：</span><strong class="${tOver?'over':''}">${o.time} 分鐘</strong></div>
+      <div class="stat"><span>費用：</span><strong class="${cOver?'over':''}">${o.cost} 元</strong></div>
+      <div class="stat"><span>碳排：</span><strong>${o.carbon} g</strong></div>
+      ${o.available ? diff : `<div class="reason">⚠️ ${o.reason}</div>`}`;
+    grid.appendChild(el);
+  });
+}
+
+function renderRadar(){
+  const cx=130, cy=118, R=82;
+  const ang = [-90, 30, 150];
+  const pt = (a,r) => [cx + r*Math.cos(a*Math.PI/180), cy + r*Math.sin(a*Math.PI/180)];
+  const g = (u) => clamp(1 - u/1.5, 0, 1);
+  const poly = (vals) => vals.map((v,i)=>pt(ang[i], R*v).map(n=>n.toFixed(1)).join(',')).join(' ');
+  let s = `<svg viewBox="0 0 260 240" width="100%" style="max-width:320px;display:block;margin:0 auto">`;
+  [1, .66, .33].forEach(f => s += `<polygon points="${poly([f,f,f])}" fill="none" stroke="#cfd8dc"/>`);
+  ang.forEach(a => { const [x,y]=pt(a,R); s += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#cfd8dc"/>`; });
+  [['時間',-90],['費用',30],['碳排',150]].forEach(([t,a])=>{
+    const [x,y]=pt(a,R+16); s += `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" fill="#455a64">${t}</text>`; });
+  Object.values(options).filter(o=>o.available).forEach(o => {
+    const v = [g(o.time/task.limit), g(o.cost/task.budget), g(o.carbon/task.baselineCarbon)];
+    const sel = o.key === selectedKey;
+    s += `<polygon points="${poly(v)}" fill="${MODES[o.key].color}" fill-opacity="${sel?.28:.04}" stroke="${MODES[o.key].color}" stroke-width="${sel?3:1}" stroke-opacity="${sel?1:.45}"/>`;
+  });
+  s += `</svg><div class="fine" style="text-align:center">${selectedKey ? '目前選擇：'+MODES[selectedKey].name : '點選方案後會加粗顯示'}</div>`;
+  $('radar').innerHTML = s;
+}
+
+function renderPlayer(){
+  const lvl = Math.floor(save.xp/100)+1, cur = save.xp%100;
+  $('playerStats').textContent = `等級 ${lvl}｜XP: ${cur} / 100`;
+  $('xpFill').style.width = cur + '%';
+}
+
+function renderProgress(){
+  const ck = task ? task.city : 'taipei';
+  const c = CITIES[ck], unlocked = Math.floor((save.progress[ck]||0)/3);
+  $('fogCity').textContent = `${c.name}地圖（每成功 3 次解鎖一個區域）`;
+  $('fog').innerHTML = c.districts.map((d,i)=>`<div class="tile ${i<unlocked?'on':'off'}">${i<unlocked?d:'？？？'}</div>`).join('');
+  const toNext = 3 - ((save.progress[ck]||0)%3);
+  $('fogNote').textContent = unlocked >= c.districts.length ? '🎉 這座城市已完全解鎖！' : `再成功 ${toNext} 次解鎖下一區（已解鎖 ${unlocked}/${c.districts.length}）`;
+
+  $('statsLine').innerHTML =
+    `<div><b>${save.totalSuccess}</b><br>完成任務</div><div><b>${save.streak}</b><br>連續成功</div>` +
+    `<div><b>${(save.carbonSaved/1000).toFixed(2)}</b><br>累積減碳 kg</div>`;
+  $('badges').innerHTML = BADGES.map(b=>`<div class="medal ${save.badges.includes(b.id)?'on':''}"><b>${b.icon} ${b.name}</b>${b.desc}</div>`).join('');
+  $('history').innerHTML = save.history.length ? save.history.slice(0,6).map(h =>
+    `<li><span>${h.ok?'✅':'❌'} ${h.from}→${h.to}</span><span>${h.mode}${h.ok?` +${h.pts}`:''}</span></li>`).join('') : '<li>還沒有紀錄</li>';
+}
+
+function renderAll(){ renderTask(); renderCards(); renderRadar(); renderPlayer(); renderProgress(); }
+
+function onWalkChange(){
+  $('walkLabel').textContent = maxWalk().toFixed(1);
+  if (!task) return;
+  task.maxWalkKm = maxWalk();
+  refreshAvailability(); renderCards(); renderRadar();
+}
+
+function selectTransport(key){
+  if (!options[key].available){ toast('⚠️ ' + options[key].reason); return; }
+  selectedKey = key;
+  renderCards(); renderRadar(); drawRoute(key);
+}
+
+/* ═══════════════ 與後端 / AI 溝通 ═══════════════ */
+async function postJSON(path, body, timeoutMs){
+  const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), timeoutMs||150000);
+  try {
+    const r = await fetch(API_BASE+path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body), signal:ctl.signal });
+    if (!r.ok) throw new Error('HTTP '+r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+async function checkHealth(){
+  try {
+    const r = await fetch(API_BASE+'/api/health'); const h = await r.json();
+    backend = { online:true, ollama:h.ollama && h.modelInstalled };
+    $('apiStatus').textContent = backend.ollama ? `後端狀態：🟢 Python API 已連線，Ollama（${h.model}）就緒`
+      : (h.ollama ? `後端狀態：🟡 已連線，但 Ollama 尚未安裝 ${h.model}（ollama pull ${h.model}）` : '後端狀態：🟡 Python API 已連線，Ollama 未啟動（AI 回饋改用範本）');
+  } catch(e){
+    backend = { online:false, ollama:false };
+    $('apiStatus').textContent = '後端狀態：🔴 離線模擬模式（執行 python app.py 即可連線）';
+  }
+}
+
+function taskPayload(){
+  return { origin:task.origin, destination:task.destination, city:task.city, distanceKm:+task.km.toFixed(2),
+           limit:task.limit, budget:task.budget, baselineCarbon:task.baselineCarbon, scenario:task.scenario, maxWalkKm:maxWalk() };
+}
+function optionsPayload(){
+  return Object.values(options).map(o => ({ key:o.key, name:o.name, time:o.time, cost:o.cost, carbon:o.carbon, available:o.available, reason:o.reason }));
+}
+
+function showAIWaiting(){
+  $('aiText').innerHTML = '<span class="spinner"></span>AI 顧問思考中…（27B 模型第一次載入可能要一會兒）';
+  $('aiMeta').textContent = '';
+}
+function showAI(res){
+  $('aiText').textContent = res.aiFeedback;
+  $('aiMeta').textContent = res.aiSource && res.aiSource.startsWith('ollama') ? `由本地模型 ${res.aiSource.split(':').slice(1).join(':')} 產生` : '範本回饋（未使用 AI 模型）';
+}
+
+async function askAdvice(){
+  if (!task) return;
+  showAIWaiting(); $('adviseBtn').disabled = true;
+  try { showAI(await postJSON('/api/advise', { task:taskPayload(), options:optionsPayload() })); }
+  catch(e){ showAI({ aiFeedback:'目前連不到後端，請先比較卡片上的時間、費用與碳排，再依今天的限時與預算自己取捨。', aiSource:'template' }); }
+  $('adviseBtn').disabled = false;
+}
+
+function localFeedback(chosen, result){
+  const fast = Object.values(options).filter(o=>o.available).sort((a,b)=>a.time-b.time)[0];
+  let cmp = '';
+  if (fast && fast.key !== chosen.key){
+    const dt = chosen.time-fast.time, dc = fast.cost-chosen.cost, dg = fast.carbon-chosen.carbon;
+    cmp = `相較「${fast.name}」：${dt>=0?'多花':'少花'} ${Math.abs(dt)} 分鐘、${dc>=0?'省':'多花'} ${Math.abs(dc)} 元、${dg>=0?'少排':'多排'} ${Math.abs(dg)} g。`;
+  }
+  return result.passed
+    ? `你選了「${chosen.name}」，${chosen.time} 分鐘抵達、花 ${chosen.cost} 元，碳排約 ${chosen.carbon} g。${cmp}（離線範本回饋）`
+    : `這次「${chosen.name}」沒有達成任務（${result.failReason}）。${cmp}可以重新選擇。（離線範本回饋）`;
+}
+
+/* ═══════════════ 送出與結算 ═══════════════ */
+async function onSubmit(){
+  if (!task) return;
+  if (task.done) { newTask(); return; }
+  if (!selectedKey){ toast('請先選擇一種交通方式！'); return; }
+  const chosen = options[selectedKey];
+  if (!chosen.available){ toast('⚠️ ' + chosen.reason); return; }
+
+  task.attempts++;
+  const isNewMode = !save.usedModes.includes(selectedKey);
+  $('submitBtn').disabled = true;
+
+  let result;
+  try {
+    result = await postJSON('/api/evaluate', { task:taskPayload(), chosenKey:selectedKey, chosen:{ time:chosen.time, cost:chosen.cost, carbon:chosen.carbon }, isNewMode }, 15000);
+    if (!backend.online) checkHealth();
+  } catch(e){
+    result = calculateScore(chosen.time, chosen.cost, chosen.carbon, task.limit, task.budget, task.baselineCarbon, isNewMode);
+    $('apiStatus').textContent = '後端狀態：🔴 離線模擬模式（執行 python app.py 即可連線）';
+    backend = { online:false, ollama:false };
+  }
+  applyResult(result, chosen, isNewMode);
+  $('submitBtn').disabled = false;
+
+  // 結算先顯示，AI 回饋非同步補上
+  showAIWaiting();
+  if (backend.online){
+    try { showAI(await postJSON('/api/feedback', { task:taskPayload(), options:optionsPayload(), chosenKey:chosen.key, result:{ passed:result.passed, total:result.total, failReason:result.failReason } })); }
+    catch(e){ showAI({ aiFeedback:localFeedback(chosen,result), aiSource:'template' }); }
+  } else showAI({ aiFeedback:localFeedback(chosen,result), aiSource:'template' });
+}
+
+function applyResult(res, chosen, isNewMode){
+  const box = $('resultBox'); box.style.display = 'block';
+  if (!res.passed){
+    save.streak = 0;
+    box.className = 'result fail';
+    box.innerHTML = `<div class="title">❌ 任務失敗（第 ${task.attempts} 次嘗試）</div><div>${res.failReason}。可以重新選擇路線再試一次！</div>`;
+    save.history.unshift({ ok:false, from:task.origin, to:task.destination, mode:chosen.name, pts:0 }); save.history = save.history.slice(0,20);
+    persist(); renderProgress(); return;
+  }
+  const before = Math.floor(save.xp/100);
+  save.xp += res.total; save.totalSuccess++; save.streak++;
+  save.carbonSaved += Math.max(0, task.baselineCarbon - chosen.carbon);
+  if (isNewMode) save.usedModes.push(chosen.key);
+  const unlockedBefore = Math.floor((save.progress[task.city]||0)/3);
+  save.progress[task.city] = (save.progress[task.city]||0) + 1;
+  const unlockedNow = Math.floor(save.progress[task.city]/3);
+  save.history.unshift({ ok:true, from:task.origin, to:task.destination, mode:chosen.name, pts:res.total }); save.history = save.history.slice(0,20);
+  task.done = true;
+
+  const newBadges = BADGES.filter(b => !save.badges.includes(b.id) && b.test(save, chosen, task));
+  newBadges.forEach(b => save.badges.push(b.id));
+  persist();
+
+  box.className = 'result ok';
+  box.innerHTML = `<div class="title">🎉 任務成功！獲得 +${res.total} XP</div><ul>` +
+    res.breakdown.map(b=>`<li><span>${b.label}<small>${b.detail}</small></span><b>+${b.points}</b></li>`).join('') + '</ul>';
+  $('submitBtn').textContent = '下一個任務 ➜';
+
+  renderPlayer(); renderCards(); renderProgress();
+  const msgs = [];
+  if (Math.floor(save.xp/100) > before) msgs.push(`🆙 升到等級 ${Math.floor(save.xp/100)+1}！`);
+  if (unlockedNow > unlockedBefore && unlockedNow <= CITIES[task.city].districts.length) msgs.push(`🗺️ 解鎖「${CITIES[task.city].districts[unlockedNow-1]}」！`);
+  newBadges.forEach(b => msgs.push(`${b.icon} 獲得成就「${b.name}」`));
+  if (msgs.length) toast(msgs.join('　'));
+}
+
+function resetSave(){
+  if (!confirm('確定要清除所有進度（等級、成就、地圖解鎖）嗎？')) return;
+  save = defaultSave(); persist(); renderPlayer(); renderProgress(); if (task) renderCards();
+}
+
+/* ═══════════════ 啟動 ═══════════════ */
+let started = false;
+function startGame(){ if (started) return; started = true; checkHealth(); newTask(); }
+window.addEventListener('load', loadMaps);
+</script>
+</body>
+</html>
